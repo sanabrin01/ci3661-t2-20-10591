@@ -61,3 +61,20 @@ aprobado(E, M) :-
 aplazado(E) :-
     nota(E, _, N),
     N < 50.
+
+% aprobo_todas(?Estudiante, +Materias): Estudiante aprobó todas las materias de la lista Materias.
+aprobo_todas(_, []).
+aprobo_todas(E, [M | Resto]) :-
+    aprobado(E, M),
+    aprobo_todas(E, Resto).
+
+% puede_inscribir(?Estudiante, ?Materia): Materia tiene requisitos registrados y Estudiante los aprobó todos.
+puede_inscribir(E, M) :-
+    requisitos(M, Reqs),
+    aprobo_todas(E, Reqs).
+
+% companeros(?E1, ?E2): E1 y E2 son estudiantes distintos que cursan o cursaron una misma materia.
+companeros(E1, E2) :-
+    E1 \== E2,
+    cursa(E1, M),
+    cursa(E2, M).
