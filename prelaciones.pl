@@ -1,4 +1,4 @@
-﻿% =====================================================================
+% =====================================================================
 %  CI-3661 — Tarea 2 (Prolog) — Septiembre–Diciembre 2026
 %  Problema 1: prelaciones
 %  Nombre: Samuel Sanabria
@@ -41,16 +41,17 @@ cadena(A, B, [A | Resto]) :-
     prela(A, C),
     cadena(C, B, Resto).
 
-% no_miembro(+X, +Lista)
+% no_miembro(+X, +Lista): el elemento X no aparece en la lista Lista.
 no_miembro(_, []).
 no_miembro(X, [Y | Resto]) :-
     X \== Y,
     no_miembro(X, Resto).
 
-% cadena_segura(+A, ?B, ?Camino)
+% cadena_segura(+A, ?B, ?Camino): Camino es una cadena de prelaciones desde A hasta B sin repetir materias.
 cadena_segura(A, B, Camino) :-
     cadena_segura_aux(A, B, [A], Camino).
 
+% cadena_segura_aux(+Actual, ?Destino, +Visitadas, ?Camino): Camino es una cadena de prelaciones desde Actual hasta Destino sin repetir materias ya en Visitadas.
 cadena_segura_aux(Actual, Destino, Visitadas, [Actual, Destino]) :-
     prela(Actual, Destino),
     no_miembro(Destino, Visitadas).
