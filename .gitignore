@@ -1,0 +1,5 @@
+*.pdf
+*.zip
+material-*/
+pruebas_tarea2.pl
+pruebas_extra.pl
