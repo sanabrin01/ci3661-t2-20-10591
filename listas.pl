@@ -1,4 +1,4 @@
-﻿% =====================================================================
+% =====================================================================
 %  CI-3661 — Tarea 2 (Prolog) — Septiembre–Diciembre 2026
 %  Problema 3: compresión de listas
 %  Nombre: Samuel Sanabria
@@ -23,9 +23,9 @@ comprimir_aux([X | Xs], Actual, N, [Actual-N | C]) :-
 
 % expandir(+Comprimida, ?Lista): Lista es la lista expandida a partir de la codificación por longitud de corridas Comprimida, con cantidades positivas.
 expandir([], []).
+expandir([X-1 | Resto], [X | L]) :-
+    expandir(Resto, L).
 expandir([X-N | Resto], [X | L]) :-
     N > 1,
     N1 is N - 1,
     expandir([X-N1 | Resto], L).
-expandir([X-1 | Resto], [X | L]) :-
-    expandir(Resto, L).
