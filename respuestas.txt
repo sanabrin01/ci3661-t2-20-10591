@@ -1,0 +1,262 @@
+CI-3661 — Laboratorio de Lenguajes de Programación I (Sep–Dic 2026)
+Tarea 2: Práctica de Prolog
+Nombre: Samuel Sanabria
+Carnet: 20-10591
+
+Declaración de uso de IA:
+Se utilizó un asistente de IA integrado en el editor (Antigravity) para consultar dudas conceptuales de Prolog (unificación, identidad con ==/\== y manejo de ciclos sin corte ni negación), revisar casos borde y verificar las respuestas obtenidas en SWI-Prolog.
+
+
+Problema 1, inciso (c)
+
+Al agregar el hecho prela(ci4721, ma1111) se forman ciclos como:
+ma1111 -> ci2525 -> ci2526 -> ci2527 -> ci3725 -> ci4721 -> ma1111
+(y también pasando por ci2611 -> ci2612 -> ci3641 -> ci3725 -> ci4721 -> ma1111).
+
+Definición original en prelaciones.pl:
+  prelacion_total(A, B) :- prela(A, B).
+  prelacion_total(A, B) :- prela(A, C), prelacion_total(C, B).
+
+1. Consultas con la definición original:
+
+- ?- prelacion_total(ma1111, X).
+  Al pedir todas las respuestas con ';', no termina nunca. Produce primero:
+    X = ma1112 ;
+    X = ci2525 ;
+    X = ci2526 ;
+    X = ci2611 ;
+    X = ci2527 ;
+    X = ci3725 ;
+    X = ci4721 ;
+    X = ma1111 ;
+    X = ma1112 ;
+    X = ci2525 ; ...
+  y sigue repitiendo materias indefinidamente.
+  Explicación en el árbol de búsqueda: Prolog explora el árbol en profundidad
+  (de arriba abajo por cláusula y de izquierda a derecha por meta). Primero
+  agota la cláusula base con ma1112 y ci2525. Luego entra en la cláusula
+  recursiva con C = ma1112 (que falla porque ma1112 no prela a nada) y hace
+  backtracking a C = ci2525. Desde ahí baja por la rama recursiva
+  ci2525 -> ci2526 -> ci2527 -> ci3725 -> ci4721 -> ma1111 -> ci2525 -> ...
+  Cada vez que llega a un nodo del ciclo, la cláusula base produce nuevas
+  respuestas y la recursiva abre un subárbol idéntico al anterior. Como hay
+  una rama infinita en el árbol de búsqueda y Prolog no recuerda nodos
+  visitados, la búsqueda nunca se agota.
+
+- ?- prelacion_total(ci3661, ma1111).
+  Responde false inmediatamente y termina.
+  Explicación en el árbol de búsqueda: en la raíz, la cláusula base intenta
+  prela(ci3661, ma1111), que falla. Luego la cláusula recursiva intenta su
+  primera meta, prela(ci3661, C). Como ci3661 no aparece como primer argumento
+  de ningún hecho prela/2 (ni siquiera tras agregar el ciclo), esa meta falla
+  de inmediato antes de hacer ninguna llamada recursiva. El árbol de búsqueda
+  solo tiene dos hojas de fallo y termina en tiempo constante.
+
+2. Efecto de invertir el orden de las cláusulas y de los objetivos:
+
+- Invirtiendo el orden de las dos cláusulas (recursiva primero, base después):
+    prelacion_total(A, B) :- prela(A, C), prelacion_total(C, B).
+    prelacion_total(A, B) :- prela(A, B).
+
+  * prelacion_total(ma1111, X): cambia drásticamente — ya no produce ni
+    siquiera la primera respuesta; entra en recursión infinita de inmediato
+    hasta agotar la pila (ERROR: Stack limit exceeded). En el árbol de
+    búsqueda, al probar primero la cláusula recursiva, prueba C = ma1112
+    (falla), pasa a C = ci2525 y desciende por la rama más a la izquierda
+    (ci2525 -> ci2526 -> ci2527 -> ci3725 -> ci4721 -> ma1111 -> ci2525 -> ...)
+    sin poder retroceder nunca hasta la cláusula base.
+  * prelacion_total(ci3661, ma1111): no cambia; sigue devolviendo false al
+    instante porque prela(ci3661, C) falla inmediatamente antes de recursar,
+    y luego prela(ci3661, ma1111) también falla.
+
+- Invirtiendo el orden de los objetivos en la cláusula recursiva:
+    prelacion_total(A, B) :- prela(A, B).
+    prelacion_total(A, B) :- prelacion_total(C, B), prela(A, C).
+
+  * prelacion_total(ma1111, X): da primero respuestas directas (ma1112,
+    ci2525) y algunas indirectas (ci2526, ci2611, ci2527, ci2612, ci2613,
+    ci3641, ci3725, ci3661, ...), pero sigue sin terminar al pedir más
+    respuestas con ';' porque la recursión por la izquierda
+    prelacion_total(C, X) genera una rama infinita en el ciclo.
+  * prelacion_total(ci3661, ma1111): aquí sí cambia de forma crítica — pasa
+    de terminar en false a NO TERMINAR (entra en bucle infinito / stack
+    overflow). En el árbol de búsqueda, la cláusula base prela(ci3661, ma1111)
+    falla, y la cláusula recursiva evalúa primero prelacion_total(C, ma1111)
+    con C libre, ignorando que A = ci3661 no tiene salidas. Encuentra
+    C = ci4721 (falla prela(ci3661, ci4721)), retrocede y sigue buscando
+    predecesores de ma1111 retrocediendo indefinidamente por el ciclo
+    (ma1111 <- ci4721 <- ci3725 <- ci2527 <- ci2526 <- ci2525 <- ma1111 <- ...)
+    sin llegar nunca a terminar.
+
+
+Problema 2, inciso (c)
+
+- Consulta: ?- aplazado(kyoko).
+  Si se piden más respuestas con ';', responde true DOS veces:
+    true ;
+    true.
+
+- ¿Por qué?
+  La regla es:
+    aplazado(E) :- nota(E, _, N), N < 50.
+  En academico.pl existen dos hechos distintos de nota/3 para kyoko con nota
+  menor que 50: nota(kyoko, ma1111, 35) y nota(kyoko, ci3725, 48). La variable
+  anónima '_' representa la materia (cuantificada existencialmente), así que
+  Prolog construye una demostración distinta para cada materia aplazada y
+  devuelve true por cada una al hacer backtracking.
+
+- ¿Es un error?
+  No es un error. En Prolog puro (sin corte ni predicados de agregación), el
+  motor reporta una respuesta por cada derivación válida que encuentra en el
+  árbol de búsqueda. Si solo se pregunta si existe al menos una demostración,
+  basta aceptar la primera respuesta.
+
+
+Problema 2, inciso (e)
+
+- ¿Por qué companeros(madoka, homura) tiene éxito más de una vez?
+  La regla es:
+    companeros(E1, E2) :- cursa(E1, M), cursa(E2, M), E1 \== E2.
+  Tanto madoka como homura aparecen inscritas en DOS materias en común:
+  ci2613 y ci3661. Por lo tanto, la variable M tiene dos instanciaciones
+  distintas que satisfacen el cuerpo de la regla, y Prolog entrega true dos
+  veces (una por cada materia compartida).
+
+- ¿Qué pasa si E1 \== E2 va al principio de la regla en vez de al final?
+  Regla con \== al final (correcta):
+    companeros(E1, E2) :- cursa(E1, M), cursa(E2, M), E1 \== E2.
+  Regla con \== al principio (incorrecta):
+    companeros(E1, E2) :- E1 \== E2, cursa(E1, M), cursa(E2, M).
+
+  Probando ?- companeros(X, Y). en SWI-Prolog:
+  * Con E1 \== E2 al final: da 20 respuestas, todas entre estudiantes
+    distintos. Primeras respuestas:
+      X = madoka, Y = kyoko ;
+      X = madoka, Y = homura ;
+      X = madoka, Y = sayaka ;
+      X = madoka, Y = homura ;
+      X = madoka, Y = sayaka ; ...
+  * Con E1 \== E2 al principio: da 31 respuestas, porque incluye 11 pares
+    inválidos donde un estudiante aparece como compañero de sí mismo.
+    Primeras respuestas:
+      X = madoka, Y = madoka ;
+      X = madoka, Y = kyoko ;
+      X = madoka, Y = madoka ;
+      X = madoka, Y = homura ;
+      X = madoka, Y = sayaka ;
+      X = madoka, Y = madoka ; ...
+
+  Explicación: el operador \== verifica si dos términos NO son idénticos en el
+  instante exacto en que se ejecuta, sin ligar variables ni recordar la
+  restricción para después. Cuando E1 \== E2 está al principio y se consulta
+  companeros(X, Y), X y Y son dos variables libres distintas, así que X \== Y
+  siempre tiene éxito de inmediato. Luego cursa(X, M) y cursa(Y, M) pueden
+  ligar ambas variables al mismo átomo (por ejemplo madoka y madoka). En
+  cambio, poniendo E1 \== E2 al final, cursa/2 ya instanció a E1 y E2 como
+  átomos concretos y \== descarta correctamente los pares iguales.
+
+
+Problema 3, inciso (c)
+
+Carnet: 20-10591
+Lista de dígitos:     D   = [2, 0, 1, 0, 5, 9, 1]
+Compresión de D:      C_D = [2-1, 0-1, 1-1, 0-1, 5-1, 9-1, 1-1]
+
+Nota sobre mi implementación en listas.pl:
+- comprimir/2 usa comprimir_aux/4 con X == Actual (acumula con N1 is N + 1)
+  y X \== Actual (cierra la corrida [Actual-N | C] y abre una nueva con N = 1).
+- expandir/2 tiene primero el caso base [], luego el caso [X-1 | Resto] y por
+  último el caso recursivo con N > 1 y N1 is N - 1.
+
+Tabla de modos para comprimir/2
+
+Modo (+,+):
+  Consulta:   ?- comprimir([2,0,1,0,5,9,1], [2-1,0-1,1-1,0-1,5-1,9-1,1-1]).
+  Respuesta:  true. (Con un segundo argumento distinto como [2-2], responde false.)
+  Por qué:    comprimir_aux recorre toda la lista usando ==/\== e is para
+              construir la compresión única y la unifica al final con el
+              segundo argumento dado.
+
+Modo (+,-):
+  Consulta:   ?- comprimir([2,0,1,0,5,9,1], C).
+  Respuesta:  C = [2-1, 0-1, 1-1, 0-1, 5-1, 9-1, 1-1].
+  Por qué:    En cada paso de comprimir_aux, los elementos de D están
+              instanciados y exactamente una de las pruebas X == Actual o
+              X \== Actual tiene éxito, dando una sola respuesta y terminando.
+
+Modo (-,+):
+  Consulta:   ?- comprimir(L, [2-1,0-1,1-1,0-1,5-1,9-1,1-1]).
+  Respuesta:  L = [2, 0, 1, 0, 5, 9, 1] ; false.
+  Por qué:    Con L libre, la cláusula X == Actual falla siempre porque X y
+              Actual son variables frescas distintas, pero la cláusula
+              X \== Actual sí tiene éxito y unifica Actual-1 con cada par de
+              C_D. Solo funciona para mi carnet porque todas las corridas son
+              de longitud 1; con una corrida mayor (ej. [a-2]) devuelve false.
+
+Modo (-,-):
+  Consulta:   ?- comprimir(L, C).
+  Respuesta:  No termina si se piden todas las respuestas; devuelve infinitas
+              listas de variables frescas con cuentas 1:
+                L = [], C = [] ;
+                L = [_A], C = [_A-1] ;
+                L = [_A, _B], C = [_A-1, _B-1] ;
+                L = [_A, _B, _C], C = [_A-1, _B-1, _C-1] ; ...
+  Por qué:    La cláusula base produce ([], []) y luego comprimir_aux siempre
+              falla en X == Actual (variables distintas) y siempre entra en
+              X \== Actual, generando listas cada vez más largas sin límite.
+
+Tabla de modos para expandir/2
+
+Modo (+,+):
+  Consulta:   ?- expandir([2-1,0-1,1-1,0-1,5-1,9-1,1-1], [2,0,1,0,5,9,1]).
+  Respuesta:  true. (Con una lista distinta como [2,0], responde false.)
+  Por qué:    Cada par X-1 de C_D coincide con la segunda cláusula
+              expandir([X-1 | Resto], [X | L]), unificando cada elemento con D
+              hasta llegar al caso base [].
+
+Modo (+,-):
+  Consulta:   ?- expandir([2-1,0-1,1-1,0-1,5-1,9-1,1-1], L).
+  Respuesta:  L = [2, 0, 1, 0, 5, 9, 1].
+  Por qué:    Todos los pares de C_D tienen N = 1, por lo que solo entra la
+              segunda cláusula (1 > 1 falla en la tercera) y reconstruye D en
+              una única respuesta. Para N > 1, la tercera cláusula decrementa
+              con N1 is N - 1 hasta llegar a 1.
+
+Modo (-,+):
+  Consulta:   ?- expandir(C, [2,0,1,0,5,9,1]).
+  Respuesta:  Primero responde:
+                C = [2-1, 0-1, 1-1, 0-1, 5-1, 9-1, 1-1] ;
+              y al pedir otra solución lanza:
+                ERROR: Arguments are not sufficiently instantiated
+                In: [1] _ > 1
+  Por qué:    La segunda cláusula ([X-1 | Resto]) está antes que la tercera y
+              construye la solución con cuentas 1. Al hacer backtracking hacia
+              la tercera cláusula, N queda sin instanciar y la comparación
+              aritmética N > 1 produce error de instanciación.
+
+Modo (-,-):
+  Consulta:   ?- expandir(C, L).
+  Respuesta:  No termina; genera infinitas soluciones con cuentas 1:
+                C = [], L = [] ;
+                C = [_A-1], L = [_A] ;
+                C = [_A-1, _B-1], L = [_A, _B] ;
+                C = [_A-1, _B-1, _C-1], L = [_A, _B, _C] ; ...
+  Por qué:    Tras el caso base [], la segunda cláusula ([X-1 | Resto]) puede
+              aplicarse recursivamente de forma indefinida generando listas de
+              longitud 1, 2, 3, ... sin retroceder nunca hacia N > 1.
+
+¿Se puede escribir un solo predicado para (+,-) y (-,+)?
+
+Sí es posible escribir un solo predicado bidireccional que funcione tanto en
+(+,-) como en (-,+), pero requiere cambiar las dos piezas no relacionales que
+rompen la reversibilidad en mi código actual. Primero, en comprimir/2 habría
+que sustituir las comprobaciones extralógicas de identidad inmediata (== y \==)
+por unificación (=) para los elementos repetidos dentro de una corrida y una
+desigualdad declarativa coroutined como dif/2 entre corridas adyacentes, de
+modo que no falle ni acepte falsos positivos cuando las variables todavía están
+libres. Segundo, habría que reemplazar la aritmética unidireccional (is y >)
+por una relación reversible para los contadores: por ejemplo usando length/2
+sobre cada sublista de corrida (o aritmética de Peano s(N)) o, fuera del
+subconjunto de la clase 8, restricciones de dominio finito con library(clpfd)
+(#=, #>). Con esos dos cambios un mismo predicado describiría la relación pura
+entre una lista y su codificación por corridas y serviría en ambos sentidos.
