@@ -1,4 +1,4 @@
-﻿% =====================================================================
+% =====================================================================
 %  CI-3661 — Tarea 2 (Prolog) — Septiembre–Diciembre 2026
 %  Problema 2: base de datos académica
 %  Nombre: Samuel Sanabria
@@ -75,6 +75,6 @@ puede_inscribir(E, M) :-
 
 % companeros(?E1, ?E2): E1 y E2 son estudiantes distintos que cursan o cursaron una misma materia.
 companeros(E1, E2) :-
-    E1 \== E2,
     cursa(E1, M),
-    cursa(E2, M).
+    cursa(E2, M),
+    E1 \== E2.
