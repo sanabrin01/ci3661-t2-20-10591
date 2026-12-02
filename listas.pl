@@ -20,3 +20,12 @@ comprimir_aux([X | Xs], Actual, N, C) :-
 comprimir_aux([X | Xs], Actual, N, [Actual-N | C]) :-
     X \== Actual,
     comprimir_aux(Xs, X, 1, C).
+
+% expandir(+Comprimida, ?Lista): Lista es la lista expandida a partir de la codificación por longitud de corridas Comprimida, con cantidades positivas.
+expandir([], []).
+expandir([X-N | Resto], [X | L]) :-
+    N > 1,
+    N1 is N - 1,
+    expandir([X-N1 | Resto], L).
+expandir([X-1 | Resto], [X | L]) :-
+    expandir(Resto, L).
