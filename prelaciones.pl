@@ -40,3 +40,21 @@ cadena(A, B, [A, B]) :-
 cadena(A, B, [A | Resto]) :-
     prela(A, C),
     cadena(C, B, Resto).
+
+% no_miembro(+X, +Lista)
+no_miembro(_, []).
+no_miembro(X, [Y | Resto]) :-
+    X \== Y,
+    no_miembro(X, Resto).
+
+% cadena_segura(+A, ?B, ?Camino)
+cadena_segura(A, B, Camino) :-
+    cadena_segura_aux(A, B, [A], Camino).
+
+cadena_segura_aux(Actual, Destino, Visitadas, [Actual, Destino]) :-
+    prela(Actual, Destino),
+    no_miembro(Destino, Visitadas).
+cadena_segura_aux(Actual, Destino, Visitadas, [Actual | Resto]) :-
+    prela(Actual, Siguiente),
+    no_miembro(Siguiente, Visitadas),
+    cadena_segura_aux(Siguiente, Destino, [Siguiente | Visitadas], Resto).
